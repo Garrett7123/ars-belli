@@ -8,6 +8,8 @@ const cameraFort={
  chapel:[25,1.8,-18,0],infirmary:[-25,1.8,-18,0],great_hall:[0,1.8,-12,0],
 };
 const cameraField={ridge:[-14,9,0,0],ford:[0,2,35,0],camp:[-33,2,-20,40],wood:[37,2,10,340],road:[0,2,0,0]};
+// The commander's known chart and first-person illustration share these landmarks.
+export function chartPositions(kind){const cameras=FORTS.includes(kind)?cameraFort:cameraField;return Object.fromEntries(Object.entries(cameras).map(([id,v])=>[id,{x:v[0],z:v[2]}]));}
 const rgb=(hex)=>[0,2,4].map(i=>parseInt(hex.replace('#','').slice(i,i+2),16));
 function mix(a,b,t){const v=rgb(a),w=rgb(b);return '#'+v.map((n,i)=>Math.round(n+(w[i]-n)*Math.min(1,Math.max(0,t))).toString(16).padStart(2,'0')).join('');}
 function random(seed,n){const t=Math.sin((seed%7919)*.17+n*127.1)*43758.5453;return t-Math.floor(t);}
@@ -49,7 +51,7 @@ export function drawScene(canvas,state,heading=0){
  for(let i=0;i<330;i++){let x=(random(seed,i)*2-1)*175,z=(random(seed,i+700)*2-1)*175+60;let a=.14+random(seed,i+230)*1.6;flat(x,z,x+a,z+.2+a,.005,i%2?'#7e8c60':'#697a4d');}
  for(let z=-180;z<290;z+=12){flat(-4,z,4,z+12,.018,'#aa9876');flat(-3.1,z,-2.6,z+12,.021,'#b9a785');flat(2.5,z,3,z+12,.021,'#b9a785');}
  // River runs behind the village; ford is visible from the wall.
- for(let x=-300;x<300;x+=20){flat(x,105,x+20,116,.03,'#678e95');flat(x,106,x+20,107,.031,'#a2b6b1');}
+ const riverZ=m.fort?105:state.kind==='field'?40:25;for(let x=-300;x<300;x+=20){flat(x,riverZ,x+20,riverZ+11,.03,'#678e95');flat(x,riverZ+1,x+20,riverZ+2,.031,'#a2b6b1');}flat(-4,riverZ,4,riverZ+11,.035,'#a99e82');
  if(m.fort){
   flat(-42,-29,42,30,.045,'#9a9079');
   if(m.moat!=='none'){

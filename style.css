@@ -14,3 +14,30 @@
 .clock .elapsed-label{font-size:10px;letter-spacing:.12em;color:var(--gold)}
 .top-actions{flex-wrap:wrap;justify-content:flex-end}
 @media(max-width:700px){.scene{aspect-ratio:1.75;min-height:210px}.clock span{font-size:24px}.clock small{font-size:10px}.scene canvas{object-fit:contain}}
+
+/* The field chart is a parchment planning instrument rather than a live tactical map. */
+.map-dialog{width:min(1180px,96vw);max-width:96vw;max-height:94vh;padding:0;background:#202923;border:1px solid #827354;overflow:auto}
+.map-content{padding:17px;display:flex;flex-direction:column;gap:13px}
+.map-head,.map-toolbar,.map-tools,.map-views{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.map-head h2{font-size:25px;letter-spacing:.02em;margin:0 0 5px}
+.map-toolbar{border-bottom:1px solid #465044;padding-bottom:9px}
+.map-toolbar button[aria-pressed=true]{background:#b7a371;color:#2c281b;border-color:#d2bc86;font-weight:bold}
+.map-work{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,260px);gap:14px;align-items:start}
+.map-canvas-wrap{min-width:0}
+#commandMap{display:block;width:100%;height:auto;border:1px solid #9b8254;background:#e3d4ad;cursor:crosshair;box-shadow:0 2px 12px #0004;touch-action:manipulation}
+.map-legend{display:flex;gap:12px;flex-wrap:wrap;align-items:center;padding:9px 0 6px;color:#d0c7ae;font:11px system-ui}
+.map-legend span{display:flex;gap:5px;align-items:center}
+.map-key{display:inline-block;width:10px;height:10px;border:1px solid #e6d8b2;border-radius:50%;background:#8b7047}
+.map-key.you{background:#53799d}.map-key.mark{transform:rotate(45deg);border-radius:1px;background:#ad7850}
+.map-sidebar{border-left:1px solid #505849;padding-left:14px;display:flex;flex-direction:column;gap:9px;min-width:0}
+.map-sidebar h3{font-size:17px;margin:9px 0 0;color:#dfd2b2}
+.map-sidebar label{display:grid;gap:5px;color:#d0c7b1;font:12px system-ui}
+.map-sidebar select,.map-sidebar input{width:100%;max-width:100%;min-width:0;font-size:13px}
+.marker-list{display:grid;gap:5px;max-height:205px;overflow:auto}.marker-item{display:flex;gap:5px;align-items:stretch}.marker-item button:first-child{flex:1;min-width:0;text-align:left;white-space:normal;padding:7px;line-height:1.3}
+.marker-item button:first-child small{display:block;color:#b7bbaa;font:10px system-ui}
+.marker-item button[aria-pressed=true]{border-color:#ccad72;background:#4a4834}.marker-item button:last-child{font:13px system-ui;padding:4px 9px}
+#markerEditor{display:grid;gap:8px;border-top:1px solid #535b4a;padding-top:9px}#markerEditor[hidden]{display:none}
+.marker-actions{display:grid;gap:6px}.marker-actions button{white-space:normal}
+.report-map-link{margin-top:8px;padding:4px 8px;color:#51432c;background:#d7c7a3;border:1px solid #99835a;border-radius:3px;font:11px system-ui}
+.report-map-link:hover{color:#372a19;background:#e7d8b5}
+@media(max-width:760px){.map-work{grid-template-columns:1fr}.map-sidebar{border-left:0;border-top:1px solid #505849;padding:10px 0 0}.map-content{padding:10px}.map-toolbar button{padding:7px 8px;font-size:12px}}

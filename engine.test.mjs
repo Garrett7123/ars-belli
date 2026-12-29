@@ -73,3 +73,32 @@ test('questions about shelter produce information instead of changing the world'
  const s=newBattle('keep',5);assert.deepEqual(interpretRules(s,'How much shelter do we have for villagers?'),[{type:'survey'}]);
  assert.deepEqual(interpretRules(s,'Do not shelter the inhabitants.'),[]);
 });
+test('planning chart shows known terrain and commander without enemy truth',async()=>{
+ const {knownChart,mapTransform}=await import('./map.mjs');
+ for(const kind of ['keep','siege','field','ancient']){
+  const s=newBattle(kind,42),chart=knownChart({kind:s.kind,seed:s.seed,...publicState(s)},'terrain');
+  assert.equal(chart.commander,s.commander);assert.ok(chart.places.some(p=>p.id===s.commander));
+  assert.equal(chart.enemy,undefined);const before=JSON.stringify(chart);s.enemy.count+=999;s.enemy.stage='contact';s.enemy.next+=20;
+  assert.equal(JSON.stringify(knownChart({kind:s.kind,seed:s.seed,...publicState(s)},'terrain')),before);
+  const t=mapTransform(1120,820,chart.bounds);const p=chart.places.find(p=>p.id===chart.commander);const w=t.toWorld(...t.toPixel(p.x,p.z));assert.ok(Math.abs(w.x-p.x)<1e-7&&Math.abs(w.z-p.z)<1e-7);
+ }
+});
+test('map marks survive a save, linked references route orders, free and erased marks never dispatch',async()=>{
+ const {knownChart,addMarker,removeMarker,resolveMarkerReferences}=await import('./map.mjs');const {routeOrder}=await import('./order-router.mjs');
+ const s=newBattle('siege',42),chart=knownChart({kind:s.kind,seed:s.seed,...publicState(s)},'fort');
+ const gate=chart.places.find(p=>p.id==='gate');const m=addMarker(s,'fort',gate.x,gate.z,'gate');assert.equal(m.id,'M1');
+ const free=addMarker(s,'fort',12,12);assert.equal(free.id,'M2');assert.equal(free.place,null);
+ const copy=JSON.parse(JSON.stringify(s));assert.deepEqual(copy.mapAnnotations,s.mapAnnotations);
+ assert.equal(resolveMarkerReferences(copy,'Send scouts toward marker M1').text,'Send scouts toward Gatehouse');
+ assert.ok((await routeOrder(copy,'I will go to marker M1 with my bodyguards')).ok);
+ assert.equal(copy.commander,'courtyard');const j=copy.jobs.find(j=>j.type==='move');assert.ok(j);
+ advance(copy,j.due-copy.time);assert.equal(copy.commander,'gate');assert.ok(copy.reports.some(r=>r.place==='gate'));
+ const n=copy.jobs.length;assert.equal((await routeOrder(copy,'Send scouts toward marker M2')).ok,false);assert.equal(copy.jobs.length,n);
+ assert.ok(removeMarker(copy,m.id));assert.equal((await routeOrder(copy,'Send scouts toward M1')).ok,false);
+ assert.equal(addMarker(copy,'fort',0,0,'courtyard').id,'M3');
+ assert.equal(addMarker(copy,'fort',999,999),null);
+});
+test('report location links identify known destinations and not hidden enemy positions',()=>{
+ const s=newBattle('siege',42);assert.ok(s.reports.every(r=>!r.place));applyActions(s,interpretRules(s,'Close all the gates.'));
+ advance(s,4);const report=s.reports.find(r=>r.from==='Gate captain');assert.equal(report.place,'gate');
+});

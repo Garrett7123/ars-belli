@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {newBattle,publicState,observation,interpretRules,applyActions,advance,debrief} from './engine.mjs';
 test('all scenarios reproducible, no enemy truth in model context',()=>{for(const kind of ['keep','field','ancient']){let a=newBattle(kind,42),b=newBattle(kind,42);assert.deepEqual(a,b);let p=publicState(a);assert.ok(!('enemy' in p));assert.equal(p.result,null);assert.equal(observation(a).visible,false);assert.equal(debrief(a),null);}});
 test('improvised arms consume materials, reserve labour, and finish only after delay',()=>{let s=newBattle('keep',42),i=s.units.find(v=>v.id==='levy').unarmed;let a=interpretRules(s,'Gather every broomstick in the fortification and from the peasantry and make ramshackle spears');assert.equal(a[0].kind,'improvised_arms');assert.equal(a[0].civilian,true);assert.ok(applyActions(s,a,'broomstick order').ok);assert.equal(s.units.find(v=>v.id==='levy').unarmed,i);assert.ok(s.workersBusy>0);assert.ok(s.resources.handles<145);assert.ok(s.resources.iron>=0);advance(s,60);assert.ok(s.units.find(v=>v.id==='levy').unarmed<i);assert.equal(s.workersBusy,0);assert.ok(s.reports.some(r=>r.from==='Master craftsman'));});
-test('movement and scouts require elapsed time',()=>{let s=newBattle('keep',42);assert.ok(applyActions(s,interpretRules(s,'I will go to the watchtower with my bodyguards')).ok);assert.equal(s.commander,'courtyard');advance(s,8);assert.equal(s.commander,'tower');let n=s.reports.length;applyActions(s,interpretRules(s,'Send scouts towards the village'));assert.equal(s.reports.length,n);advance(s,25);assert.ok(s.reports.some(r=>r.from==='Returned scout'&&r.received>r.observed));});
+test('movement and scouts require elapsed time',()=>{let s=newBattle('keep',42);assert.ok(applyActions(s,interpretRules(s,'I will go to the watchtower with my bodyguards')).ok);assert.equal(s.commander,'courtyard');advance(s,8);assert.equal(s.commander,'tower');let n=s.reports.length;applyActions(s,interpretRules(s,'Send scouts towards the village'));assert.equal(s.reports.length,n+1);assert.equal(s.reports.at(-1).from,'Order clerk');assert.match(s.reports.at(-1).text,/Acknowledged/);advance(s,25);assert.ok(s.reports.some(r=>r.from==='Returned scout'&&r.received>r.observed));});
 test('muster does not update merely because hidden casualties occur',()=>{let s=newBattle('keep',4);let before=structuredClone(s.known);advance(s,100);assert.deepEqual(s.known,before);});
 test('unsupported actions cannot invent new items or move to imaginary places',()=>{let s=newBattle('field',2),t=s.time;assert.equal(applyActions(s,[{type:'move_commander',place:'moon'},{type:'magic'}]).ok,false);assert.equal(s.time,t);assert.equal(s.commander,'ridge');});
 test('deadline or early end unlocks debrief',()=>{let s=newBattle('ancient',1);applyActions(s,[{type:'end'}]);assert.equal(debrief(s).outcome,'Battle abandoned');assert.equal(applyActions(s,[{type:'wait',minutes:15}]).ok,false);});
@@ -20,3 +20,56 @@ test('closing or opening a gate changes its known state only after an officer ha
 test('a detachment with an impossible recruitment deadline is not dispatched by magic',()=>{const s=newBattle('siege',42);const a={type:'detachment',title:'Special party',unit:'men',count:20,voluntary:false,groupSize:5,mission:'prepare',start:'on_order',deadlineMinutes:1,rendezvous:'commander'};assert.ok(applyActions(s,[a]).ok);advance(s,1);assert.equal(s.detachments.length,0);assert.ok(s.reports.some(r=>r.text.includes('has not been dispatched')));});
 test('restart restores elapsed zero and original seed, scenario duration, roster and hidden enemy',async()=>{const {elapsedClock,restartBattle,advanceRealtime}=await import('./engine.mjs');for(const kind of ['keep','siege','field','ancient']){let s=newBattle(kind,42);if(kind==='siege'){s.deadline=s.started+90*1440;s.objective='Hold 90 days';}const duration=s.deadline-s.started;const startingCount=s.enemy.count;advanceRealtime(s,75,1);assert.equal(elapsedClock(s),'00:01:15');const r=restartBattle(s);assert.equal(elapsedClock(r),'00:00:00');assert.equal(r.time,r.started);assert.equal(r.second,0);assert.equal(r.enemy.count,startingCount);assert.equal(r.enemy.stage,'unseen');assert.equal(r.deadline-r.started,duration);assert.equal(r.orders.length,0);assert.equal(r.jobs.length,0);assert.equal(r.result,null);}});
 test('renderer receives no hidden enemy coordinates or count, with gates and darkness restricting visibility',async()=>{const {sceneModel}=await import('./scene.mjs');let s=newBattle('siege',42);s.enemy.stage='contact';s.commander='gate';let p=publicState(s);assert.equal(p.observation.visible,false);assert.equal(sceneModel({kind:s.kind,...p}).enemy,null);s.commander='tower';p=publicState(s);let m=sceneModel({kind:s.kind,...p});assert.equal(m.enemy.stage,'contact');assert.equal(m.enemy.count,undefined);assert.equal(m.moat,'wet');assert.equal(sceneModel({kind:s.kind,...p},4).bearing,'S');s.time=1200;s.enemy.stage='approaching';p=publicState(s);assert.equal(p.observation.visible,false);assert.equal(sceneModel({kind:s.kind,...p}).enemy,null);});
+test('the exact shelter order treats haste as urgency and actually accommodates inhabitants',async()=>{
+ const {directOrder}=await import('./engine.mjs');
+ const s=newBattle('siege',42),raw='Shelter the inhabitants. make haste';
+ const a=directOrder(s,raw);assert.deepEqual(a,[{type:'admit_civilians',quantity:'all',urgent:true}]);assert.deepEqual(interpretRules(s,raw),a);
+ const initial=publicState(s),t=s.time;
+ assert.ok(applyActions(s,a,raw).ok);assert.equal(s.time,t);assert.equal(s.shelteredCivilians,0);assert.equal(s.shelter,initial.shelter);
+ assert.match(s.reports.at(-1).text,/Acknowledged.*Completion has not yet been confirmed/);
+ const job=s.jobs.find(j=>j.type==='admit_civilians');assert.ok(job.due>t);
+ advance(s,job.due-t);const after=publicState(s);assert.equal(after.shelteredCivilians,75);assert.equal(after.shelterFree,0);
+ assert.equal(after.civiliansInside,185);assert.match(s.reports.at(-1).text,/110 are accommodated in the open courtyard/);assert.equal(s.workersBusy,0);assert.equal(s.fortification.gateState,'closed');
+ assert.equal(applyActions(s,a,raw).ok,false);assert.equal(s.jobs.filter(j=>j.type==='admit_civilians').length,0);
+});
+test('urgency modifier accelerates admission but does not teleport people or change gates',()=>{
+ const a=newBattle('keep',5),b=newBattle('keep',5);
+ assert.ok(applyActions(a,interpretRules(a,'Shelter the inhabitants. At once.')).ok);
+ assert.ok(applyActions(b,interpretRules(b,'Shelter the inhabitants.')).ok);
+ assert.ok(a.jobs[0].due<b.jobs[0].due);assert.equal(a.shelteredCivilians,0);assert.equal(a.fortification.gateState,'open');
+});
+test('additional shelter construction is distinct from admitting inhabitants',()=>{
+ const s=newBattle('keep',2);const a=interpretRules(s,'Build additional shelter for the villagers.');assert.equal(a[0].type,'initiative');assert.equal(a[0].intent,'shelter');
+ const b=interpretRules(s,'Shelter the inhabitants.');assert.equal(b[0].type,'admit_civilians');
+});
+test('model is bypassed for a fully recognized admission, and failed inference falls back for another supported command',async()=>{
+ const {routeOrder}=await import('./order-router.mjs');let calls=0;const model=async()=>{calls++;throw 'Test GPU inference failure';};
+ const s=newBattle('siege',42);const r=await routeOrder(s,'Shelter the inhabitants. make haste',model);assert.equal(r.source,'direct');assert.equal(calls,0);assert.equal(s.jobs.length,1);
+ const b=newBattle('keep',42);const out=await routeOrder(b,'Collect all the oil into pots in the courtyard.',model);
+ assert.equal(out.ok,true);assert.equal(out.source,'rules');assert.equal(out.aiError,'Test GPU inference failure');assert.equal(b.jobs.length,1);assert.ok(b.reports.some(r=>r.from==='Order clerk'&&r.text.includes('Acknowledged')));
+});
+test('unsupported orders remain unexecuted on AI failure; partial plans are never replayed',async()=>{
+ const {routeOrder}=await import('./order-router.mjs');const s=newBattle('keep',42);
+ const invalid=await routeOrder(s,'Invent an interdimensional portal',async()=>{throw new Error('bad model');});
+ assert.equal(invalid.ok,false);assert.equal(s.jobs.length,0);
+ const b=newBattle('keep',42);const r=await routeOrder(b,'Close all the gates.',async()=>({actions:[{type:'site_control',feature:'gates',state:'closed'},{type:'not_in_engine'}]}));
+ assert.equal(r.ok,true);assert.equal(b.jobs.length,1);assert.match(r.message,/Only 1 of 2/);
+});
+test('already active admission is not duplicated and blocked admission has a report',async()=>{
+ const {routeOrder}=await import('./order-router.mjs');const s=newBattle('siege',42);
+ const raw='Shelter the inhabitants. make haste';
+ assert.ok((await routeOrder(s,raw)).ok);assert.equal((await routeOrder(s,raw)).ok,false);assert.equal(s.jobs.length,1);
+ s.enemy.stage='contact';s.enemy.next=s.time+100;advance(s,20);assert.equal(s.civiliansInside,0);assert.equal(s.shelteredCivilians,0);assert.equal(s.workersBusy,0);assert.match(s.reports.at(-1).text,/No new inhabitants have been admitted/);
+});
+test('recipient acknowledgement precedes completion and is not proof of success',()=>{
+ const s=newBattle('siege',4),raw='Shelter the inhabitants. make haste';
+ assert.ok(applyActions(s,interpretRules(s,raw),raw).ok);
+ const j=s.jobs.find(j=>j.type==='admit_civilians');assert.ok(j.ackDue<j.due);
+ advance(s,j.ackDue-s.time);assert.ok(j.acknowledged);assert.equal(s.civiliansInside,0);
+ assert.match(s.reports.at(-1).text,/No result can yet be confirmed/);
+ advance(s,j.due-s.time);assert.equal(s.civiliansInside,185);
+});
+test('questions about shelter produce information instead of changing the world',()=>{
+ const s=newBattle('keep',5);assert.deepEqual(interpretRules(s,'How much shelter do we have for villagers?'),[{type:'survey'}]);
+ assert.deepEqual(interpretRules(s,'Do not shelter the inhabitants.'),[]);
+});

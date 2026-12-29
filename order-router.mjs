@@ -1,9 +1,9 @@
-import {resolveMarkerReferences} from './map.mjs?v=11';
+import {resolveMarkerReferences} from './map.mjs?v=12';
 // Route straightforward complete requests without waiting for a language model.
 // For more complex requests the model is optional; a rejected or broken response
 // never prevents a complete, supported rules interpretation. Never replay an
 // order after *any* part has been accepted by the engine.
-import {directOrder,interpretRules,applyActions,publicState,receiveOrder,clarifyOrder} from './engine.mjs?v=11';
+import {directOrder,interpretRules,applyActions,publicState,receiveOrder,clarifyOrder} from './engine.mjs?v=12';
 export function errorDetail(error){
  if(typeof error==='string'&&error.trim())return error.trim().slice(0,500);
  if(error?.message)return String(error.message).slice(0,500);

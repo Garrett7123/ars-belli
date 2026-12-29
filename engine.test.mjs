@@ -180,3 +180,52 @@ test('unknown stock is not invented; unrelated questions or compound orders do n
  assert.equal(interpretRules(s,'How many men-at-arms do we have?')[0].type,'inspect');
  const parsed=interpretRules(s,'How many shovels do we have? Close all the gates.');assert.equal(parsed.length,2);assert.equal(parsed[0].type,'inventory_query');assert.equal(parsed[1].type,'site_control');
 });
+const civilianOrder='Find how many men in the inhabitants that are being brought in between the ages of 17 and 50 there are. Ask if they are willing to fight. Only take those who agree.';
+test('exact compound civilian order waits for admission, reports voluntary consent, and adds only eligible recruits',async()=>{
+ const {routeOrder}=await import('./order-router.mjs');const s=newBattle('siege',42);const originalRations=s.units.reduce((n,v)=>n+v.count,0)+s.civilians;let calls=0;
+ assert.ok((await routeOrder(s,'Shelter the inhabitants. make haste')).ok);
+ const admission=s.jobs.find(j=>j.type==='admit_civilians');
+ const r=await routeOrder(s,civilianOrder,async()=>{calls++;throw Error('No model');});assert.equal(r.ok,true);assert.equal(r.source,'direct');assert.equal(calls,0);
+ const j=s.jobs.find(j=>j.type==='civilian_muster');assert.ok(j.due>admission.due);assert.deepEqual(j.data,{minAge:17,maxAge:50,sex:'male',mode:'recruit'});
+ assert.match(s.reports.at(-1).text,/Acknowledged/);assert.equal(s.units.some(v=>v.id==='volunteers'),false);
+ advance(s,admission.due-s.time);assert.equal(s.civiliansInside,185);assert.equal(s.units.some(v=>v.id==='volunteers'),false);
+ advance(s,j.due-s.time);
+ const recruited=s.units.find(v=>v.id==='volunteers');assert.ok(recruited.count>0);assert.equal(recruited.unarmed,recruited.count);assert.equal(recruited.initial,0);
+ const enlisted=s.civilianRoll.filter(p=>p[4]===2);assert.equal(enlisted.length,recruited.count);
+ assert.ok(enlisted.every(p=>p[0]>=17&&p[0]<=50&&p[1]===1&&p[2]===1&&p[5]===1));assert.ok(s.civilianRoll.some(p=>p[5]===0&&p[4]===1));
+ assert.equal(s.civiliansInside+recruited.count,185);assert.equal(s.civilians+s.units.reduce((n,v)=>n+v.count,0),originalRations);
+ assert.match(s.reports.at(-1).text,/declined.*unarmed and awaiting instruction/);assert.equal(publicState(s).civilianRoll,undefined);
+ assert.equal(publicState(s).units.find(v=>v.id==='volunteers').unarmed,recruited.count);
+});
+test('count-only and consent-only civilian inquiries do not enlist anybody; repeated consent never rerolls',async()=>{
+ const {routeOrder}=await import('./order-router.mjs');
+ const s=newBattle('siege',42);await routeOrder(s,'Shelter the inhabitants. make haste');advance(s,25);
+ assert.ok((await routeOrder(s,'Count the men among the admitted inhabitants aged 17 to 50.')).ok);advance(s,30);
+ assert.equal(s.units.length,5);assert.ok(s.civilianRoll.every(p=>p[5]===-1));
+ assert.ok((await routeOrder(s,'Ask the men among admitted inhabitants aged 17 to 50 if they are willing to fight.')).ok);advance(s,55);
+ assert.equal(s.units.length,5);const consent=s.civilianRoll.map(p=>p[5]);assert.ok(consent.includes(1));assert.ok(consent.includes(0));
+ assert.ok((await routeOrder(s,civilianOrder)).ok);advance(s,55);const count=s.units.find(v=>v.id==='volunteers').count;
+ assert.deepEqual(s.civilianRoll.map(p=>p[5]),consent);
+ assert.ok((await routeOrder(s,civilianOrder)).ok);advance(s,55);
+ assert.equal(s.units.filter(v=>v.id.startsWith('volunteers')).reduce((n,v)=>n+v.count,0),count);
+ assert.ok(s.reports.some(r=>/already been enrolled/.test(r.text)));
+});
+test('blocked admission cannot create civilian combatants; migrated admitted populations can be counted',async()=>{
+ const {routeOrder}=await import('./order-router.mjs');const s=newBattle('siege',42);
+ await routeOrder(s,'Shelter the inhabitants. make haste');await routeOrder(s,civilianOrder);
+ s.enemy.stage='contact';s.enemy.next=s.time+150;advance(s,100);
+ assert.equal(s.civiliansInside,0);assert.equal(s.units.length,5);assert.match(s.reports.at(-1).text,/No inhabitants have yet been admitted/);
+ const old=newBattle('siege',42);publicState(old);old.civiliansInside=50;old.shelteredCivilians=50;
+ await routeOrder(old,civilianOrder);advance(old,50);assert.equal(old.civilianRoll.length,185);assert.equal(old.civilianRoll.filter(p=>p[4]!==0).length,50);
+});
+test('volunteers can be equipped only from real stock; reservations and rewind preserve civilian status',async()=>{
+ const {routeOrder}=await import('./order-router.mjs');const {createTimeline,recordCheckpoint,restoreCheckpoint}=await import('./timeline.mjs');
+ const s=newBattle('siege',42);s.timelineId='civilian-test';const t=createTimeline(s.timelineId);
+ await routeOrder(s,'Shelter the inhabitants. make haste');advance(s,25);const p=recordCheckpoint(t,s,0,'Before civilian recruitment','before-order');
+ await routeOrder(s,civilianOrder);advance(s,55);const v=s.units.find(q=>q.id==='volunteers');const initial=v.unarmed;
+ assert.ok(initial>3);assert.equal((await routeOrder(s,'Arm the village volunteers.')).ok,false);
+ s.resources['spare arms']=3;publicState(s);assert.ok((await routeOrder(s,'Issue 3 spare arms to the village volunteers.')).ok);
+ assert.equal(s.resources['spare arms'],0);assert.equal(v.unarmed,initial);advance(s,10);assert.equal(v.unarmed,initial-3);
+ recordCheckpoint(t,s,0,'Equipped volunteers','time');const r=restoreCheckpoint(t,p.id);
+ assert.equal(r.state.units.length,5);assert.equal(r.state.civiliansInside,185);assert.ok(r.state.civilianRoll.every(p=>p[4]!==2));
+});

@@ -1,6 +1,6 @@
 // Local training timeline. Each checkpoint is a complete snapshot, including
 // the PRNG and hidden state. The UI receives only time and non-secret labels.
-import {advance, publicState} from './engine.mjs?v=11';
+import {advance, publicState} from './engine.mjs?v=12';
 const MAX_POINTS=96, MAX_CHARS=1500000;
 export const timelineTime=s=>Math.max(0,(s.time-s.started)*60+(s.second||0));
 export function formatElapsed(seconds){

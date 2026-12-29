@@ -41,3 +41,20 @@
 .report-map-link{margin-top:8px;padding:4px 8px;color:#51432c;background:#d7c7a3;border:1px solid #99835a;border-radius:3px;font:11px system-ui}
 .report-map-link:hover{color:#372a19;background:#e7d8b5}
 @media(max-width:760px){.map-work{grid-template-columns:1fr}.map-sidebar{border-left:0;border-top:1px solid #505849;padding:10px 0 0}.map-content{padding:10px}.map-toolbar button{padding:7px 8px;font-size:12px}}
+
+/* Training controls intentionally separate from in-world orders. */
+.time-rewind-controls{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.time-rewind-controls button{font:12px system-ui;text-align:center}
+.rewind-dialog{width:min(650px,94vw);max-width:94vw;max-height:90vh;padding:0;overflow:auto}
+.rewind-content{padding:22px;display:grid;gap:14px}
+.rewind-content p{margin:0;line-height:1.5}
+.rewind-head{display:flex;justify-content:space-between;align-items:start;gap:14px}
+.rewind-head h2{margin:0 0 5px;font-size:26px}
+.rewind-quick{display:flex;gap:7px;flex-wrap:wrap}
+.rewind-quick button{font:12px system-ui;padding:7px 10px}
+.rewind-range{display:grid;gap:7px;background:#1a211c;border:1px solid #505949;padding:12px;border-radius:4px}
+.rewind-range strong{font:24px Georgia;color:#ead09b}
+.rewind-range input[type=range]{width:100%;accent-color:#c3a66b;padding:0}
+.rewind-range-labels{display:flex;justify-content:space-between;color:var(--muted);font:11px system-ui}
+.rewind-content select{width:100%;max-width:100%;font-size:13px}
+.rewind-warning{background:#383326;border:1px solid #82724c;padding:10px;border-radius:4px;color:#e3d2ad;font:12px system-ui}

@@ -102,3 +102,44 @@ test('report location links identify known destinations and not hidden enemy pos
  const s=newBattle('siege',42);assert.ok(s.reports.every(r=>!r.place));applyActions(s,interpretRules(s,'Close all the gates.'));
  advance(s,4);const report=s.reports.find(r=>r.from==='Gate captain');assert.equal(report.place,'gate');
 });
+test('rewind restores complete pre-order snapshot and discards future decisions',async()=>{
+ const {createTimeline,recordCheckpoint,restoreCheckpoint,timelineTime,checkpointMetadata}=await import('./timeline.mjs');const {addMarker}=await import('./map.mjs');
+ const s=newBattle('siege',42);s.timelineId='training-A';const t=createTimeline(s.timelineId);
+ recordCheckpoint(t,s,0,'Battle begins','start');
+ addMarker(s,'fort',0,24,'gate');recordCheckpoint(t,s,0,'Placed M1','map');
+ const point=recordCheckpoint(t,s,3,'Before shelter order','before-order');const before=JSON.parse(point.state);
+ assert.ok(applyActions(s,interpretRules(s,'Shelter the inhabitants. make haste')).ok);recordCheckpoint(t,s,3,'After order','after-order');
+ advance(s,25);assert.equal(s.civiliansInside,185);recordCheckpoint(t,s,3);s.mapAnnotations=[];recordCheckpoint(t,s,3,'Cleared marks','map');
+ const r=restoreCheckpoint(t,point.id);assert.deepEqual(r.state,before);assert.equal(r.state.civiliansInside,0);assert.equal(r.state.mapAnnotations.length,1);assert.equal(r.state.jobs.length,0);assert.equal(r.heading,3);assert.equal(timelineTime(r.state),0);
+ assert.ok(checkpointMetadata(t).every(p=>p.id<=point.id&&!('state' in p)));
+ assert.equal(restoreCheckpoint(t,point.id+1),null);
+});
+test('rewind to exact elapsed seconds deterministically recreates state following a long siege fast-forward',async()=>{
+ const {createTimeline,recordCheckpoint,restoreTime,timelineTime}=await import('./timeline.mjs');const {advanceRealtime}=await import('./engine.mjs');
+ const s=newBattle('siege',42);s.timelineId='training-B';const t=createTimeline(s.timelineId);publicState(s);
+ const p=recordCheckpoint(t,s,0,'Beginning','start');const expected=JSON.parse(p.state);const elapsed=48*3600+133;
+ advanceRealtime(expected,elapsed,1);publicState(expected);
+ advanceRealtime(s,4*86400,1);recordCheckpoint(t,s,0,'Automatic checkpoint','time');assert.ok(timelineTime(s)>elapsed);
+ const r=restoreTime(t,elapsed);assert.equal(r.at,elapsed);assert.deepEqual(r.state,expected);
+ const replay=structuredClone(r.state);advanceRealtime(replay,47*3600,1);publicState(replay);const original=JSON.parse(p.state);advanceRealtime(original,elapsed+47*3600,1);publicState(original);assert.deepEqual(replay,original);
+});
+test('rewind retention thins automatic checkpoints but preserves mutations until a contiguous prefix must be evicted',async()=>{
+ const {createTimeline,recordCheckpoint,restoreTime,checkpointMetadata,loadTimeline,formatElapsed}=await import('./timeline.mjs');
+ const s=newBattle('keep',7);s.timelineId='training-C';const t=createTimeline(s.timelineId);const limits={maxPoints:5,maxChars:1000000};
+ recordCheckpoint(t,s,0,'Start','start',limits);advance(s,1);recordCheckpoint(t,s,0,'Time','time',limits);
+ advance(s,1);const before=recordCheckpoint(t,s,0,'Before close gates','before-order',limits);applyActions(s,interpretRules(s,'Close all the gates.'));const after=recordCheckpoint(t,s,0,'After close gates','after-order',limits);
+ for(let i=0;i<15;i++){advance(s,1);recordCheckpoint(t,s,0,'Time','time',limits);}
+ const ids=checkpointMetadata(t).map(p=>p.id);assert.ok(ids.includes(before.id)&&ids.includes(after.id));assert.ok(t.points.length<=5);
+ const loaded=loadTimeline(JSON.stringify(t),s);assert.ok(loaded);assert.equal(loadTimeline(JSON.stringify(t),{...s,timelineId:'other-battle'}),null);
+ const r=restoreTime(loaded,7*60+12);assert.equal(r.state.fortification.gateState,'closed');assert.equal(r.at,432);assert.equal(formatElapsed(r.at),'00:07:12');
+ for(let i=0;i<8;i++){recordCheckpoint(loaded,r.state,0,'Map mutation '+i,'map',limits);}
+ assert.ok(loaded.points.length<=5);assert.equal(restoreTime(loaded,1),null);
+});
+test('reset starts same scenario at zero while rewind can recover a concluded exercise',async()=>{
+ const {createTimeline,recordCheckpoint,restoreCheckpoint}=await import('./timeline.mjs');const {restartBattle,elapsedClock}=await import('./engine.mjs');
+ const s=newBattle('siege',42);s.timelineId='training-D';const t=createTimeline(s.timelineId);
+ advance(s,15);const p=recordCheckpoint(t,s,0,'Before end','before-end');
+ applyActions(s,[{type:'end'}]);assert.ok(s.result);recordCheckpoint(t,s,0,'End','end');
+ const r=restoreCheckpoint(t,p.id);assert.equal(r.state.result,null);assert.equal(elapsedClock(r.state),'00:15:00');
+ const reset=restartBattle(r.state);assert.equal(elapsedClock(reset),'00:00:00');assert.equal(reset.seed,s.seed);assert.equal(reset.deadline-reset.started,s.deadline-s.started);assert.equal(reset.timelineId,undefined);assert.equal(reset.jobs.length,0);assert.equal(reset.orders.length,0);
+});

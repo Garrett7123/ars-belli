@@ -1,6 +1,6 @@
 // A planning chart, derived only from the player's known static terrain and places.
 // It deliberately does not receive enemy counts, coordinates, or dispositions.
-import {chartPositions} from './scene.mjs?v=9';
+import {chartPositions} from './scene.mjs?v=10';
 const fortKinds=['keep','siege'];
 export const isFortChart=kind=>fortKinds.includes(kind);
 export function chartBounds(kind,view='fort'){

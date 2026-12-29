@@ -15,11 +15,17 @@ The offline game requires no account, paid API, cloud compute or installation. P
 - Procedural enemy strengths and broad dispositions, a seed for reproducibility, resource stocks, fatigue, morale, abstract engagements, and a post-battle report.
 - Named and automatic local browser saves, no tracking or accounts; no fetched images, fonts, or dependencies.
 
-Try: `Gather every broomstick from the peasantry and make improvised spears`, `Send scouts towards the village`, `I will go to the watchtower with my bodyguards`, `Order the archers to hold the wall`, or `Summon the quartermaster for a report`. Time progresses continuously at 1× by default, including while writing orders. Select acceleration up to one simulated day per real second. When enemy activity becomes known through reports, acceleration stops at that simulated minute and returns to 1×. Time pauses when the browser is closed; named save slots and autosave are stored in the browser. The offline rules interpreter supports a bounded vocabulary, not unrestricted reasoning. Unsupported orders ask for clarification rather than silently inventing results.
+Try: `Gather every broomstick from the peasantry and make improvised spears`, `Send scouts towards the village`, `I will go to the watchtower with my bodyguards`, `Order the archers to hold the wall`, or `Summon the quartermaster for a report`. Time progresses continuously at 1× by default, including while writing orders. Select acceleration up to one simulated day per real second. When enemy activity becomes known through reports, acceleration stops at that simulated minute and returns to 1×. Time pauses when the browser is closed; named save slots and autosave are stored in the browser. The basic rules interpreter supports a bounded vocabulary, not unrestricted reasoning. Enable one of the local language-model modes for open-ended orders. Unsupported orders ask for clarification rather than silently inventing results.
 
-## Optional local AI (no per-prompt fees)
+## Optional in-browser AI (no per-prompt fees)
 
-Install Ollama from its official site, choose and download an appropriate locally runnable model for your hardware, and start Ollama. Model downloads and running the game require storage, RAM and electricity. Model-specific license terms apply. Start `python server.py` and open the local URL above. Click **AI settings**, enter the exact installed model name (see `ollama list`), and connect. All AI inference is performed through the local Ollama service on `127.0.0.1:11434`; no remote model, credentials or key. The AI is an optional intent parser and project proposer, never a judge that directly rewrites the game state. The engine validates known units, places, resources, actions, delays and quantities. The hosted static demo cannot proxy local inference; use the local installation for AI mode. AI capacity depends on available hardware and model quality.
+On the GitHub Pages version, select **Enable free AI** → **Run AI in this browser**. Choose a local model; the initial download can be several GB. WebGPU, compatible graphics hardware, sufficient RAM/VRAM and disk space are required. The model is cached by the browser when possible; downloaded files come from the WebLLM CDN/model hosts, but inference and your orders stay on your device. No API key, account, remote inference service or per-order fee. The 3B model balances size and capabilities, the 7B model is more capable but larger, and the 1.5B model is a lower-resource choice. Actual quality and compatibility vary. The game keeps running while model computation occurs in a web worker. This integration has not been validated on all hardware; Ollama remains an alternative.
+
+The interpreter can propose bounded, arbitrary special assignments and generic stock transfers; it does not directly edit game state. For example, `Collect all the oil into pots in the courtyard.` is translated into a stock transfer with a destination and container constraint; the game checks available oil, empty pots, labour and delay. The same mechanism applies to other known supplies and containers. The amount moved may be less than the amount requested. Inventory is displayed by location. Unsupported or insufficiently modelled circumstances are identified rather than blamed on the wording.
+
+## Optional installed Ollama AI (no per-prompt fees)
+
+Install Ollama from its official site, choose and download an appropriate locally runnable model for your hardware, and start Ollama. Model downloads and running the game require storage, RAM and electricity. Model-specific license terms apply. Start `python server.py` and open the local URL above. Click **AI settings**, enter the exact installed model name (see `ollama list`), and connect. All AI inference is performed through the local Ollama service on `127.0.0.1:11434`; no remote model, credentials or key. The AI is an optional intent parser and project proposer, never a judge that directly rewrites the game state. The engine validates known units, places, resources, actions, delays and quantities. The hosted static demo cannot proxy Ollama inference; use browser AI on the hosted website, or the local installation for Ollama. AI capacity depends on available hardware and model quality.
 
 ## Development and testing
 
@@ -27,7 +33,8 @@ Install Ollama from its official site, choose and download an appropriate locall
 
 - `engine.mjs`: pure, serializable state and time-based rules; `publicState()` is the information boundary for the UI/interpreter.
 - `app.mjs`: command interface, local-model connection, procedural perspective illustration and save handling.
-- `server.py`: local-only optional interpreter, and static file server.
+- `local-ai.mjs`, `ai-worker.mjs`: optional in-browser WebGPU inference, prompt and JSON validation.
+- `server.py`: local-only optional Ollama interpreter, and static file server.
 - `engine.test.mjs`: regression tests.
 
 ## Roadmap and limits

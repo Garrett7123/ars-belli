@@ -79,7 +79,7 @@ export function cleanInventoryRequest(s,a){
 }
 function locations(s,key,d){
  const stock=s.stockLocations[key]||{};
- return Object.entries(stock).filter(([place])=>(!d.place||place===d.place)&&(d.scope!=='fort'||place!=='village'));
+ return Object.entries(stock).filter(([place])=>(!d.place||place===d.place)&&(d.scope!=='fort'||place!=='village'&&s.places[place]?.plot?.inside!==false));
 }
 function countStock(s,k,d){return locations(s,k,d).reduce((n,[,count])=>n+count,0);}
 export function inventoryAnswer(s,d){
@@ -97,7 +97,7 @@ export function inventoryAnswer(s,d){
   if(detail&&!d.place)line+=' '+detail+'.';
   if(allTools)line+=' Breakdown: '+keys.map(k=>`${countStock(s,k,d)} ${stockName(k)}`).join(', ')+'.';
   else if(name!==resource&&name!==stockName(resource))line+=' The ledger records these under '+stockName(resource)+'; it does not separately tally every variant.';
-  const inTransit=s.jobs.filter(j=>j.type==='gather'&&keys.includes(j.data?.resource)&&(!d.place||j.data.place===d.place)&&(d.scope!=='fort'||j.data.place!=='village')).reduce((n,j)=>n+(j.data.quantity||0),0);
+  const inTransit=s.jobs.filter(j=>j.type==='gather'&&keys.includes(j.data?.resource)&&(!d.place||j.data.place===d.place)&&(d.scope!=='fort'||j.data.place!=='village'&&s.places[j.data.place]?.plot?.inside!==false)).reduce((n,j)=>n+(j.data.quantity||0),0);
   if(inTransit)line+=` ${inTransit} more are assigned to transfers and not yet available at their destinations.`;
   return line;
  });

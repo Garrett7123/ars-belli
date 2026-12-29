@@ -1,13 +1,14 @@
+import {markerDestination,registerPlot} from './plotted.mjs?v=13';
 // A planning chart, derived only from the player's known static terrain and places.
 // It deliberately does not receive enemy counts, coordinates, or dispositions.
-import {chartPositions} from './scene.mjs?v=12';
+import {chartPositions} from './scene.mjs?v=13';
 const fortKinds=['keep','siege'];
 export const isFortChart=kind=>fortKinds.includes(kind);
 export function chartBounds(kind,view='fort'){
  return isFortChart(kind)&&view==='fort'?{x1:-64,x2:64,z1:-48,z2:52}:isFortChart(kind)?{x1:-112,x2:112,z1:-58,z2:158}:{x1:-99,x2:99,z1:-59,z2:133};
 }
 export function knownChart(state,view='fort'){
- const positions=chartPositions(state.kind),places=Object.entries(state.places||{}).filter(([id])=>positions[id]).map(([id,name])=>({id,name,...positions[id]}));
+ const positions={...chartPositions(state.kind),...state.plottedPositions},places=Object.entries(state.places||{}).filter(([id])=>positions[id]).map(([id,name])=>({id,name,...positions[id],plotted:!!state.plottedPositions?.[id]}));
  return {kind:state.kind,seed:state.seed||1,view,bounds:chartBounds(state.kind,view),places,commander:state.commander,moat:state.stronghold?.moat??'none',gates:state.stronghold?.gates??'open'};
 }
 export function mapTransform(width,height,bounds){
@@ -20,9 +21,9 @@ export function addMarker(s,view,x,z,place=null){const entries=ensureMap(s),b=ch
 export function removeMarker(s,id){const list=ensureMap(s);const n=list.findIndex(x=>x.id===id);if(n<0)return false;list.splice(n,1);return true;}
 export function markerPoint(s,id){return ensureMap(s).find(a=>a.id===id)||null;}
 export function resolveMarkerReferences(s,raw){
- const links=ensureMap(s);let missing=null;
- const converted=String(raw).replace(/\b(?:mark(?:er)?\s*#?\s*M?\s*(\d+)|M(\d+))\b/gi,(_,a,b)=>{const id='M'+Number(a||b),item=links.find(m=>m.id===id);if(!item?.place||!s.places[item.place]){missing=id;return _;}return s.places[item.place].name;});
- return {text:converted,missing};
+ const links=ensureMap(s);let missing=null,reason=null;
+ const converted=String(raw).replace(/\b(?:mark(?:er)?\s*#?\s*M?\s*(\d+)|M(\d+))\b/gi,(_,a,b)=>{const id='M'+Number(a||b),item=links.find(m=>m.id===id);const dest=registerPlot(s,item);if(!dest.ok){missing=id;reason=dest.reason;return _;}return dest.name;});
+ return {text:converted,missing,reason};
 }
 const color={ink:'#65513a',faint:'#977f5c',gold:'#a17c40',wall:'#8e7d62',grass:'#c2c499',water:'#8badae',paper:'#e1d2ad',paperLight:'#efe1bd'};
 function rand(seed,i){let v=Math.sin(seed*.071+i*51.394)*19263.331;return v-Math.floor(v);}
@@ -91,7 +92,8 @@ export function drawMap(canvas,chart,annotations=[],selected=null,reportedPlace=
  const overviewFort=fort&&!inner;
  for(const p of chart.places){
   if(p.x<b.x1||p.x>b.x2||p.z<b.z1||p.z>b.z2)continue;
-  if(overviewFort&&!['courtyard','village','gate','wall','tower'].includes(p.id))continue;
+  if(p.plotted&&p.id!==chart.commander&&p.id!==reportedPlace)continue;
+  if(overviewFort&&!p.plotted&&!['courtyard','village','gate','wall','tower'].includes(p.id))continue;
   const player=p.id===chart.commander,report=p.id===reportedPlace;
   const [x,y]=pt(p.x,p.z);ctx.beginPath();ctx.arc(x,y,player?9:5,0,Math.PI*2);ctx.fillStyle=player?'#314f73':report?'#c18739':'#8b7047';ctx.fill();ctx.strokeStyle='#f1e4c4';ctx.lineWidth=2;ctx.stroke();
   if(report){ctx.beginPath();ctx.arc(x,y,14,0,Math.PI*2);ctx.strokeStyle='#a36328';ctx.lineWidth=2;ctx.stroke();}

@@ -83,7 +83,7 @@ test('planning chart shows known terrain and commander without enemy truth',asyn
   const t=mapTransform(1120,820,chart.bounds);const p=chart.places.find(p=>p.id===chart.commander);const w=t.toWorld(...t.toPixel(p.x,p.z));assert.ok(Math.abs(w.x-p.x)<1e-7&&Math.abs(w.z-p.z)<1e-7);
  }
 });
-test('map marks survive a save, linked references route orders, free and erased marks never dispatch',async()=>{
+test('map marks survive a save, linked and free marks route orders, erased marks cannot dispatch',async()=>{
  const {knownChart,addMarker,removeMarker,resolveMarkerReferences}=await import('./map.mjs');const {routeOrder}=await import('./order-router.mjs');
  const s=newBattle('siege',42),chart=knownChart({kind:s.kind,seed:s.seed,...publicState(s)},'fort');
  const gate=chart.places.find(p=>p.id==='gate');const m=addMarker(s,'fort',gate.x,gate.z,'gate');assert.equal(m.id,'M1');
@@ -93,7 +93,7 @@ test('map marks survive a save, linked references route orders, free and erased 
  assert.ok((await routeOrder(copy,'I will go to marker M1 with my bodyguards')).ok);
  assert.equal(copy.commander,'courtyard');const j=copy.jobs.find(j=>j.type==='move');assert.ok(j);
  advance(copy,j.due-copy.time);assert.equal(copy.commander,'gate');assert.ok(copy.reports.some(r=>r.place==='gate'));
- const n=copy.jobs.length;assert.equal((await routeOrder(copy,'Send scouts toward marker M2')).ok,false);assert.equal(copy.jobs.length,n);
+ assert.equal((await routeOrder(copy,'Send scouts toward marker M2')).ok,true);assert.equal(copy.jobs.find(j=>j.type==='scout').data.place,'plot_m2');assert.equal(copy.places.plot_m2.plot.x,12);
  assert.ok(removeMarker(copy,m.id));assert.equal((await routeOrder(copy,'Send scouts toward M1')).ok,false);
  assert.equal(addMarker(copy,'fort',0,0,'courtyard').id,'M3');
  assert.equal(addMarker(copy,'fort',999,999),null);
@@ -228,4 +228,23 @@ test('volunteers can be equipped only from real stock; reservations and rewind p
  assert.equal(s.resources['spare arms'],0);assert.equal(v.unarmed,initial);advance(s,10);assert.equal(v.unarmed,initial-3);
  recordCheckpoint(t,s,0,'Equipped volunteers','time');const r=restoreCheckpoint(t,p.id);
  assert.equal(r.state.units.length,5);assert.equal(r.state.civiliansInside,185);assert.ok(r.state.civilianRoll.every(p=>p[4]!==2));
+});
+test('attached map orders use their free plotted destination, travel time, view and durable save state',async()=>{
+ const {addMarker,removeMarker,knownChart}=await import('./map.mjs');const {attachMarkerOrder}=await import('./plotted.mjs');const {routeOrder}=await import('./order-router.mjs');const {sceneModel}=await import('./scene.mjs');
+ const s=newBattle('siege',42),a=addMarker(s,'fort',12,12);a.command='I will go here with my bodyguards';
+ const copy=JSON.parse(JSON.stringify(s));assert.equal(copy.mapAnnotations[0].command,a.command);
+ assert.ok((await routeOrder(copy,attachMarkerOrder(a.command,a.id))).ok);
+ assert.equal(copy.commander,'courtyard');const j=copy.jobs.find(j=>j.type==='move');assert.ok(j.due>copy.time);advance(copy,j.due-copy.time);
+ assert.equal(copy.commander,'plot_m1');const scene=sceneModel({kind:copy.kind,seed:copy.seed,...publicState(copy)});
+ assert.equal(scene.cam[0],12);assert.equal(scene.cam[2],12);
+ assert.ok(knownChart({kind:s.kind,seed:s.seed,...publicState(copy)},'fort').places.some(p=>p.id==='plot_m1'&&p.x===12&&p.z===12));
+ assert.ok(removeMarker(copy,a.id));assert.equal(copy.commander,'plot_m1');assert.equal(copy.places.plot_m1.plot.x,12);assert.equal((await routeOrder(copy,'Go to marker M1')).ok,false);
+});
+test('water markings are annotations only; land markings allow unit assignments and material deliveries',async()=>{
+ const {addMarker}=await import('./map.mjs');const {attachMarkerOrder,markerDestination}=await import('./plotted.mjs');const {routeOrder}=await import('./order-router.mjs');
+ const s=newBattle('siege',42),wet=addMarker(s,'fort',51,0);assert.equal(markerDestination(s,wet).ok,false);assert.equal((await routeOrder(s,'I will go to marker M1 with my bodyguards')).ok,false);assert.equal(s.jobs.length,0);
+ const point=addMarker(s,'fort',-42,10);const r=await routeOrder(s,attachMarkerOrder('Send the archers here and hold position',point.id));assert.ok(r.ok,r.message);
+ const assignment=s.jobs.find(j=>j.type==='assign');assert.equal(assignment.data.place,'plot_m2');assert.equal(s.places.plot_m2.plot.zone,'wall');advance(s,assignment.due-s.time);assert.equal(s.units.find(u=>u.id==='bows').place,'plot_m2');
+ const delivery=addMarker(s,'fort',15,10);const rr=await routeOrder(s,attachMarkerOrder('Collect all oil into pots',delivery.id));assert.ok(rr.ok,rr.message);
+ const j=s.jobs.find(j=>j.type==='gather');assert.equal(j.data.place,'plot_m3');advance(s,j.due-s.time);assert.ok(s.stockLocations.oil.plot_m3>0);
 });

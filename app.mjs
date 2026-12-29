@@ -1,10 +1,11 @@
-import {stockName} from './inventory.mjs?v=12';
-import {timelineTime,formatElapsed,createTimeline,recordCheckpoint,loadTimeline,checkpointMetadata,getCheckpoint,timeCheckpoint,restoreCheckpoint,restoreTime} from './timeline.mjs?v=12';
-import {knownChart,drawMap,ensureMap,addMarker,removeMarker,markerPoint,isFortChart} from './map.mjs?v=12';
-import {routeOrder,errorDetail} from './order-router.mjs?v=12';
-import {drawScene} from './scene.mjs?v=12';
-import {newBattle,restartBattle,elapsedClock,scenarioOptions,clock,day,liveClock,advanceRealtime,observation,publicState,interpretRules,applyActions,advance,debrief,commandSchema,VERSION} from './engine.mjs?v=12';
-import {browserModels,makeBrowserAI} from './local-ai.mjs?v=12';
+import {markerDestination,attachMarkerOrder} from './plotted.mjs?v=13';
+import {stockName} from './inventory.mjs?v=13';
+import {timelineTime,formatElapsed,createTimeline,recordCheckpoint,loadTimeline,checkpointMetadata,getCheckpoint,timeCheckpoint,restoreCheckpoint,restoreTime} from './timeline.mjs?v=13';
+import {knownChart,drawMap,ensureMap,addMarker,removeMarker,markerPoint,isFortChart} from './map.mjs?v=13';
+import {routeOrder,errorDetail} from './order-router.mjs?v=13';
+import {drawScene} from './scene.mjs?v=13';
+import {newBattle,restartBattle,elapsedClock,scenarioOptions,clock,day,liveClock,advanceRealtime,observation,publicState,interpretRules,applyActions,advance,debrief,commandSchema,VERSION} from './engine.mjs?v=13';
+import {browserModels,makeBrowserAI} from './local-ai.mjs?v=13';
 const $=id=>document.getElementById(id), key='ars-belli-v2', slotsKey='ars-belli-saves-v2';let s,heading=0,localModel='',browserAI=null,aiLoading=false,aiFault='',busy=false,speed=1,paused=false,lastTick=performance.now();try{const saved=JSON.parse(localStorage.getItem(key));if(saved?.version===VERSION){s=saved;paused=!!s.uiPaused;}}catch{}if(!s){s=newBattle();paused=true;}
 const timelineKey='ars-belli-rewind-v1';
 let timeline,historyDirty=false,lastHistoryWrite=0,historyStorageOk=true,rewindSelection=null;
@@ -34,7 +35,7 @@ function periodicCheckpoint(){
 function el(tag,cls,text){const node=document.createElement(tag);if(cls)node.className=cls;if(text!=null)node.textContent=text;return node;}
 function reportClock(t){return (s.kind==='siege'||day(t)>1?'Day '+day(t)+' · ':'')+clock(t);}
 function save(force=false){s.uiPaused=paused;try{localStorage.setItem(key,JSON.stringify(s));persistHistory(force);}catch{historyStorageOk=false;}}
-function render(){const p=publicState(s);$('era').textContent=p.era+' · '+p.faction;$('title').textContent=p.scenario;$('objective').textContent=p.objective;updateClock();$('weather').textContent=p.weather;$('place').textContent=p.observation.place;$('guards').textContent=`${p.guards} bodyguards`; $('viewText').textContent=p.observation.view;$('fortSurvey').hidden=!p.stronghold;$('fortStatus').hidden=!p.stronghold;if(p.stronghold){const moat=p.stronghold.moat==='wet'?'Water-filled moat':p.stronghold.moat==='dry'?'Dry ditch':'No continuous moat';$('fortStatus').textContent=`${moat} · Gates ${p.stronghold.gates} · Stronghold survey available`;}$('pending').textContent=`${s.jobs.length} pending`;if($('knownPlaces'))$('knownPlaces').textContent='Known positions: '+Object.values(p.places).join(' · ');$('dispatchCount').textContent=`${s.reports.length} received`;$('aiMode').textContent=aiLoading?'AI · LOADING':aiFault?'AI · CHECK SETTINGS':browserAI?'BROWSER AI · READY':localModel?'OLLAMA · ENABLED':'BASIC · RULES';$('aiNotice').hidden=(!!browserAI||!!localModel)&&!aiFault; $('aiNoticeText').textContent=aiFault?'Local AI reported a problem. Supported orders still work; check AI settings to retry.':'Basic interpreter active. Ordinary orders and ledger questions work without AI; enable local AI for more unusual instructions.';$('openAi').disabled=aiLoading||busy;$('submitOrder').disabled=busy||!!s.result;$('newBattle').disabled=busy;$('restartBattle').disabled=busy;$('resetTime').disabled=busy;$('rewindBattle').disabled=busy;$('rewindTime').disabled=busy;$('savedGames').disabled=busy;$('speed').disabled=!!s.result;$('pauseTime').disabled=!!s.result;$('speed').value=String(speed);$('pauseTime').textContent=paused?'Resume':'Pause';$('order').disabled=!!s.result;document.querySelectorAll('[data-wait]').forEach(b=>b.disabled=busy||!!s.result);$('endBattle').textContent=s.result?'After-action report':'End exercise';
+function render(){const p=publicState(s);$('era').textContent=p.era+' · '+p.faction;$('title').textContent=p.scenario;$('objective').textContent=p.objective;updateClock();$('weather').textContent=p.weather;$('place').textContent=p.observation.place;$('guards').textContent=`${p.guards} bodyguards`; $('viewText').textContent=p.observation.view;$('fortSurvey').hidden=!p.stronghold;$('fortStatus').hidden=!p.stronghold;if(p.stronghold){const moat=p.stronghold.moat==='wet'?'Water-filled moat':p.stronghold.moat==='dry'?'Dry ditch':'No continuous moat';$('fortStatus').textContent=`${moat} · Gates ${p.stronghold.gates} · Stronghold survey available`;}$('pending').textContent=`${s.jobs.length} pending`;if($('knownPlaces'))$('knownPlaces').textContent='Known positions: '+Object.values(p.places).join(' · ');$('dispatchCount').textContent=`${s.reports.length} received`;$('aiMode').textContent=aiLoading?'AI · LOADING':aiFault?'AI · CHECK SETTINGS':browserAI?'BROWSER AI · READY':localModel?'OLLAMA · ENABLED':'BASIC · RULES';$('aiNotice').hidden=(!!browserAI||!!localModel)&&!aiFault; $('aiNoticeText').textContent=aiFault?'Local AI reported a problem. Supported orders still work; check AI settings to retry.':'Basic interpreter active. Ordinary orders and ledger questions work without AI; enable local AI for more unusual instructions.';$('openAi').disabled=aiLoading||busy;$('submitOrder').disabled=busy||!!s.result;$('newBattle').disabled=busy;$('restartBattle').disabled=busy;$('dispatchMarker').disabled=busy||!!s.result||!markerDestination(s,markerPoint(s,selectedMarker)).ok;$('resetTime').disabled=busy;$('rewindBattle').disabled=busy;$('rewindTime').disabled=busy;$('savedGames').disabled=busy;$('speed').disabled=!!s.result;$('pauseTime').disabled=!!s.result;$('speed').value=String(speed);$('pauseTime').textContent=paused?'Resume':'Pause';$('order').disabled=!!s.result;document.querySelectorAll('[data-wait]').forEach(b=>b.disabled=busy||!!s.result);$('endBattle').textContent=s.result?'After-action report':'End exercise';
  const list=$('dispatches');list.replaceChildren();for(const r of [...s.reports].reverse()){const item=el('article','parchment'), head=el('div','report-row');head.append(el('h4','',r.from),el('time','',reportClock(r.received)));item.append(head,el('p','',r.text),el('small','',`Received ${reportClock(r.received)}${r.observed!==r.received?' · Observed approximately '+reportClock(r.observed):''}`));if(r.place&&s.places[r.place]){const link=el('button','report-map-link','View reported place');link.type='button';link.onclick=()=>openPlanningMap(r.place);item.append(link);}list.append(item);}
  const roster=$('roster');roster.replaceChildren();let total=0;for(const v of p.units){total+=v.count;const c=el('article','unit');c.append(el('h4','',v.name),el('strong','',v.count.toLocaleString()),el('p','',`${s.places[v.place].name} · ${v.morale}`),el('p','',`${v.order}${v.detached?' · '+v.detached+' detached':''}${v.unarmed?' · '+v.unarmed+' unarmed':''} · ${reportClock(v.time)}`));roster.append(c);}$('total').textContent=`${total.toLocaleString()} reported · not a live count`;
  const r=$('resources');r.replaceChildren();for(const [k,v] of Object.entries(p.resources)){const row=el('div','resource');row.append(el('span','',stockName(k)[0].toUpperCase()+stockName(k).slice(1)),el('b','',v.toLocaleString()));r.append(row);}const w=el('div','resource');w.append(el('span','','Free workers'),el('b','',p.workersAvailable));r.append(w);if(s.kind==='siege'||['keep','siege'].includes(s.kind)){for(const [label,value] of [['Noncombatants inside walls',p.civiliansInside+'/'+p.refugeCapacity],['Covered spaces',p.shelter],['Housed under cover',p.shelteredCivilians],['In open courtyard',p.civiliansInside-p.shelteredCivilians],['Outside the walls',p.civilians-p.civiliansInside]]){const sh=el('div','resource');sh.append(el('span','',label),el('b','',String(value)));r.append(sh);}}
@@ -125,8 +126,8 @@ function drawPlanningChart(force=false){
  $('commandMap').setAttribute('aria-label','Approximate '+(mapView==='fort'?'fortress':'terrain')+' chart. Your current position: '+p.observation.place+'. '+marks.length+' planning markings. No hidden enemy positions are shown.');
 }
 function fillPlacePicker(node,selected,allowBlank=false){
- node.replaceChildren();if(allowBlank){const opt=el('option','','Planning mark only — no destination');opt.value='';node.append(opt);}
- for(const [id,p] of Object.entries(s.places)){const opt=el('option','',p.name);opt.value=id;node.append(opt);}
+ node.replaceChildren();if(allowBlank){const opt=el('option','','Use plotted position');opt.value='';node.append(opt);}
+ for(const [id,p] of Object.entries(s.places)){if(p.plot)continue;const opt=el('option','',p.name);opt.value=id;node.append(opt);}
  if(selected&&s.places[selected])node.value=selected;else if(allowBlank)node.value='';
 }
 function refreshMapUI(){
@@ -137,33 +138,38 @@ function refreshMapUI(){
  const list=$('markerList');list.replaceChildren();
  if(!marks.length)list.append(el('p','muted','No markings yet. Click the chart or mark a known position.'));
  for(const a of marks){
-  const row=el('div','marker-item'),button=el('button','',a.id+' · '+a.label);button.type='button';button.setAttribute('aria-pressed',String(a.id===selectedMarker));button.append(el('small','',a.place&&s.places[a.place]?'Linked to '+s.places[a.place].name:'Free planning mark'));button.onclick=()=>{selectedMarker=a.id;if(isFortChart(s.kind))mapView=(a.x>=-64&&a.x<=64&&a.z>=-48&&a.z<=52)?'fort':'terrain';refreshMapUI();mapMessage('Selected '+a.id+'. Change its label, link a known destination, or erase it.');};
+  const row=el('div','marker-item'),button=el('button','',a.id+' · '+a.label);button.type='button';button.setAttribute('aria-pressed',String(a.id===selectedMarker));button.append(el('small','',a.place&&s.places[a.place]?'Linked to '+s.places[a.place].name:markerDestination(s,a).ok?'Plotted destination':'Planning note · inaccessible ground'));button.onclick=()=>{selectedMarker=a.id;if(isFortChart(s.kind))mapView=(a.x>=-64&&a.x<=64&&a.z>=-48&&a.z<=52)?'fort':'terrain';refreshMapUI();mapMessage('Selected '+a.id+'. Write an order for this position, rename it, or erase it.');};
   const erase=el('button','','×');erase.type='button';erase.setAttribute('aria-label','Erase marker '+a.id);erase.onclick=()=>{removeMarker(s,a.id);checkpoint('Erased map marker '+a.id,'map');if(selectedMarker===a.id)selectedMarker=null;mapMessage(a.id+' erased.');refreshMapUI();};row.append(button,erase);list.append(row);
  }
  $('markerEditor').hidden=!selected;$('clearMarkers').disabled=!marks.length;
- if(selected){$('markerLabel').value=selected.label;fillPlacePicker($('markerPlace'),selected.place,true);$('insertMarker').disabled=!selected.place;}
+ if(selected){
+  $('markerLabel').value=selected.label;fillPlacePicker($('markerPlace'),selected.place,true);
+  const dest=markerDestination(s,selected);$('insertMarker').disabled=!dest.ok;$('dispatchMarker').disabled=!dest.ok||busy||!!s.result;
+  $('markerTargetStatus').textContent=dest.ok?(dest.linked?'Orders go to '+dest.name+'.':'Orders go to the plotted point on the chart.'):dest.reason;
+  $('markerOrder').value=selected.command||'';updateMarkerPreview();
+ }
  drawPlanningChart(true);save();
 }
 function openPlanningMap(place=null){
- const fort=isFortChart(s.kind);reportHighlight=place&&s.places[place]?place:null;mapView=fort&&(place==='village'||(!place&&s.commander==='village'))?'terrain':fort?'fort':'terrain';mapMode='mark';lastChart='';
+ const fort=isFortChart(s.kind);reportHighlight=place&&s.places[place]?place:null;const destination=s.places[place||s.commander],outside=destination?.plot?(destination.plot.x<-64||destination.plot.x>64||destination.plot.z<-48||destination.plot.z>52):place==='village'||(!place&&s.commander==='village');mapView=fort&&outside?'terrain':fort?'fort':'terrain';mapMode='mark';lastChart='';
  if(!$('mapDialog').open)$('mapDialog').showModal();
  refreshMapUI();
- mapMessage(reportHighlight?'Reported place: '+s.places[reportHighlight].name+'. This locates only the known report location, not the enemy.':'Click the chart to place a mark. A click on a named position links it as an order destination.');
+ mapMessage(reportHighlight?'Reported place: '+s.places[reportHighlight].name+'. This locates only the known report location, not the enemy.':'Click the chart to mark a destination; select it to write an attached order.');
 }
 $('openMap').onclick=()=>openPlanningMap();$('closeMap').onclick=()=>$('mapDialog').close();
 $('mapFort').onclick=()=>{mapView='fort';refreshMapUI();};
 $('mapTerrain').onclick=()=>{mapView='terrain';refreshMapUI();};
-for(const [id,mode,text] of [['mapSelect','select','Click a marker or a known position to select it.'],['mapMark','mark','Click to place a marker; near a named position it links to that destination.'],['mapErase','erase','Click a marker to erase it. Other chart information is unchanged.']])$(id).onclick=()=>{mapMode=mode;refreshMapUI();mapMessage(text);};
+for(const [id,mode,text] of [['mapSelect','select','Click a marker or a known position to select it.'],['mapMark','mark','Click to place a destination marker; a mark near a landmark links to it.'],['mapErase','erase','Click a marker to erase it. Other chart information is unchanged.']])$(id).onclick=()=>{mapMode=mode;refreshMapUI();mapMessage(text);};
 function markAt(x,z,place=null){
  const a=addMarker(s,mapView,x,z,place);if(!a){mapMessage('That point is outside the chart or the marking limit has been reached.');return;}
- selectedMarker=a.id;checkpoint('Placed map marker '+a.id,'map');refreshMapUI();mapMessage(a.id+' added'+(a.place?' · linked to '+s.places[a.place].name:' · planning note; choose a linked known position to use it in an order')+'.');
+ selectedMarker=a.id;checkpoint('Placed map marker '+a.id,'map');refreshMapUI();mapMessage(a.id+' added'+(a.place?' · linked to '+s.places[a.place].name:(markerDestination(s,a).ok?' · plotted destination; write your order in the marker panel':' · '+markerDestination(s,a).reason))+'.');
 }
 $('commandMap').addEventListener('click',event=>{
  if(!chartTransform||!activeChart)return;
  const canvas=$('commandMap'),r=canvas.getBoundingClientRect(),px=(event.clientX-r.left)*canvas.width/r.width,py=(event.clientY-r.top)*canvas.height/r.height;
  const dist=(x,z)=>{const [u,v]=chartTransform.toPixel(x,z);return Math.hypot(u-px,v-py);};
  const mark=ensureMap(s).map(a=>({a,d:dist(a.x,a.z)})).sort((a,b)=>a.d-b.d)[0];
- const named=activeChart.places.filter(p=>!(isFortChart(s.kind)&&mapView==='terrain'&&!['courtyard','gate','wall','tower','village'].includes(p.id))).map(p=>({p,d:dist(p.x,p.z)})).sort((a,b)=>a.d-b.d)[0];
+ const named=activeChart.places.filter(p=>!p.plotted&&!(isFortChart(s.kind)&&mapView==='terrain'&&!['courtyard','gate','wall','tower','village'].includes(p.id))).map(p=>({p,d:dist(p.x,p.z)})).sort((a,b)=>a.d-b.d)[0];
  if(mapMode==='erase'){if(mark?.d<23){removeMarker(s,mark.a.id);checkpoint('Erased map marker '+mark.a.id,'map');if(selectedMarker===mark.a.id)selectedMarker=null;mapMessage(mark.a.id+' erased.');refreshMapUI();}else mapMessage('Click directly on a marking to erase it.');return;}
  if(mark?.d<18){selectedMarker=mark.a.id;refreshMapUI();mapMessage('Selected '+mark.a.id+'.');return;}
  if(mapMode==='select'){if(named?.d<25){$('mapDestination').value=named.p.id;reportHighlight=named.p.id;drawPlanningChart(true);mapMessage('Known position: '+named.p.name+'. Use Mark position to create a destination marker.');}else mapMessage('Select a named position or an existing marker.');return;}
@@ -176,8 +182,20 @@ $('markDestination').onclick=()=>{
  markAt(p.x,p.z,id);
 };
 $('markerLabel').onchange=()=>{const a=markerPoint(s,selectedMarker);if(a){a.label=$('markerLabel').value.trim()||'Planning mark';checkpoint('Renamed map marker '+a.id,'map');refreshMapUI();}};
-$('markerPlace').onchange=()=>{const a=markerPoint(s,selectedMarker),value=$('markerPlace').value;if(a){a.place=s.places[value]?value:null;checkpoint('Changed map destination '+a.id,'map');refreshMapUI();mapMessage(a.place?a.id+' now refers to '+s.places[a.place].name+'.':a.id+' is now a free planning mark.');}};
+$('markerPlace').onchange=()=>{const a=markerPoint(s,selectedMarker),value=$('markerPlace').value;if(a){a.place=s.places[value]?value:null;checkpoint('Changed map destination '+a.id,'map');refreshMapUI();mapMessage(a.place?a.id+' now refers to '+s.places[a.place].name+'.':a.id+' now refers to its plotted position.');}};
+function updateMarkerPreview(){const a=markerPoint(s,selectedMarker),raw=$('markerOrder').value.trim();$('markerOrderPreview').textContent=a&&raw?'To dispatch: '+attachMarkerOrder(raw,a.id):'';}
+$('markerOrder').oninput=updateMarkerPreview;
+$('markerOrder').onchange=()=>{
+ const a=markerPoint(s,selectedMarker);if(!a)return;
+ a.command=$('markerOrder').value.slice(0,4000);checkpoint('Attached order to '+a.id,'map');save(true);
+};
+$('dispatchMarker').onclick=()=>{
+ const a=markerPoint(s,selectedMarker),dest=markerDestination(s,a);if(!a||!dest.ok||busy||s.result)return;
+ const draft=$('markerOrder').value.trim();if(!draft){mapMessage('Write the order you want delivered to this marker.');return;}
+ a.command=draft.slice(0,4000);checkpoint('Attached order to '+a.id,'map');
+ const raw=attachMarkerOrder(a.command,a.id);$('order').value=raw;$('mapDialog').close();submit(raw);
+};
 $('deleteMarker').onclick=()=>{if(selectedMarker){removeMarker(s,selectedMarker);checkpoint('Erased map marker '+selectedMarker,'map');mapMessage(selectedMarker+' erased.');selectedMarker=null;refreshMapUI();}};
 $('clearMarkers').onclick=()=>{if(!ensureMap(s).length)return;if(!confirm('Erase all your planning markings on this battle chart?'))return;s.mapAnnotations=[];checkpoint('Cleared map markings','map');selectedMarker=null;refreshMapUI();mapMessage('All your planning markings have been erased.');};
-$('insertMarker').onclick=()=>{const a=markerPoint(s,selectedMarker);if(!a?.place||!s.places[a.place])return;const input=$('order'),reference='marker '+a.id;const start=input.selectionStart??input.value.length,end=input.selectionEnd??start;const prefix=input.value.slice(0,start),suffix=input.value.slice(end);input.value=prefix+(prefix&&!/\s$/.test(prefix)?' ':'')+reference+(suffix&&!/^\s/.test(suffix)?' ':'')+suffix;$('mapDialog').close();input.focus();$('feedback').textContent='Marker '+a.id+' refers to '+s.places[a.place].name+'. Write the rest of your order, then dispatch it.';};
+$('insertMarker').onclick=()=>{const a=markerPoint(s,selectedMarker);const d=markerDestination(s,a);if(!d.ok)return;const input=$('order'),reference='marker '+a.id;const start=input.selectionStart??input.value.length,end=input.selectionEnd??start;const prefix=input.value.slice(0,start),suffix=input.value.slice(end);input.value=prefix+(prefix&&!/\s$/.test(prefix)?' ':'')+reference+(suffix&&!/^\s/.test(suffix)?' ':'')+suffix;$('mapDialog').close();input.focus();$('feedback').textContent='Marker '+a.id+' refers to '+d.name+'. Write the rest of your order, then dispatch it.';};
 function showDebrief(){const d=debrief(s);if(!d)return;const a=$('debrief');a.replaceChildren(el('h3','',d.outcome),el('p','',d.reason));const dl=el('dl');for(const [k,v] of Object.entries({'Elapsed time':d.elapsed+' minutes','Initial own strength':d.initial,'Own remaining strength':d.remaining,'Volunteers enrolled':d.recruited,'Enemy initial strength':d.enemyInitial,'Enemy remaining strength':d.enemyRemaining,'Enemy disposition':d.enemyDisposition,'Orders issued':d.orders,'Civilian confidence':d.civilianConfidence+'/100'}))dl.append(el('dt','',k),el('dd','',v));a.append(dl);const ul=el('ul');for(const n of d.notes)ul.append(el('li','',n));a.append(ul);if(!$('debriefDialog').open)$('debriefDialog').showModal();}$('endBattle').onclick=()=>{if(!s.result){if(!confirm('End this standalone exercise and reveal the after-action report?'))return;checkpoint('Before ending exercise','before-end');applyActions(s,[{type:'end'}],'End exercise');checkpoint('Exercise ended','end');render();save(true);}showDebrief();};$('closeDebrief').onclick=()=>$('debriefDialog').close();$('rewindDebrief').onclick=()=>{$('debriefDialog').close();openRewind();};if(paused)$('timeStatus').textContent=timelineTime(s)>0?'Loaded battle paused at its saved time.':'At the start of the exercise. Read the opening reports, then press Resume or choose a speed.';render();save(true);setInterval(()=>{const now=performance.now();const elapsed=(now-lastTick)/1000;lastTick=now;if(paused||s.result)return;const previous=s.time;const previousPlace=s.commander;const wasFinished=!!s.result;const out=advanceRealtime(s,Math.min(elapsed,3600),speed);if(s.commander!==previousPlace)heading=0;periodicCheckpoint();if(out.interrupted){speed=1;$('timeStatus').textContent='Acceleration interrupted: '+out.reason;render();}else if(s.time!==previous||s.result){render();}else{updateClock();}if(!wasFinished&&s.result){speed=1;render();showDebrief();}},250);window.addEventListener('pagehide',()=>save(true));

@@ -1,9 +1,9 @@
-import {resolveMarkerReferences} from './map.mjs?v=12';
+import {resolveMarkerReferences} from './map.mjs?v=13';
 // Route straightforward complete requests without waiting for a language model.
 // For more complex requests the model is optional; a rejected or broken response
 // never prevents a complete, supported rules interpretation. Never replay an
 // order after *any* part has been accepted by the engine.
-import {directOrder,interpretRules,applyActions,publicState,receiveOrder,clarifyOrder} from './engine.mjs?v=12';
+import {directOrder,interpretRules,applyActions,publicState,receiveOrder,clarifyOrder} from './engine.mjs?v=13';
 export function errorDetail(error){
  if(typeof error==='string'&&error.trim())return error.trim().slice(0,500);
  if(error?.message)return String(error.message).slice(0,500);
@@ -18,7 +18,7 @@ function decodePlan(plan){
  return {actions:plan.actions.slice(0,8).filter(a=>a&&typeof a==='object'&&typeof a.type==='string'),clarification:typeof plan.clarification==='string'?plan.clarification.slice(0,500):''};
 }
 export async function routeOrder(s,raw,model=null,onReceipt=()=>{}){
- const resolved=resolveMarkerReferences(s,raw);if(resolved.missing){const message='Map marker '+resolved.missing+' is not linked to a known destination. Link it on the map before dispatching an order there.';clarifyOrder(s,message);return {ok:false,message,source:'none',aiError:null};}
+ const resolved=resolveMarkerReferences(s,raw);if(resolved.missing){const message='Map marker '+resolved.missing+': '+(resolved.reason||'The destination is not available.');clarifyOrder(s,message);return {ok:false,message,source:'none',aiError:null};}
  const text=resolved.text;const direct=directOrder(s,text);
  if(direct.length){const result=applyActions(s,direct,raw);if(!result.ok)clarifyOrder(s,result.message);return {...result,source:'direct',aiError:null};}
  let plan=null,aiError=null,modelRejected=null;

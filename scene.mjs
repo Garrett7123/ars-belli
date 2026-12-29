@@ -14,7 +14,7 @@ const rgb=(hex)=>[0,2,4].map(i=>parseInt(hex.replace('#','').slice(i,i+2),16));
 function mix(a,b,t){const v=rgb(a),w=rgb(b);return '#'+v.map((n,i)=>Math.round(n+(w[i]-n)*Math.min(1,Math.max(0,t))).toString(16).padStart(2,'0')).join('');}
 function random(seed,n){const t=Math.sin((seed%7919)*.17+n*127.1)*43758.5453;return t-Math.floor(t);}
 export function sceneModel(state,heading=0){
- const fort=FORTS.includes(state.kind);const cam=(fort?cameraFort:cameraField)[state.commander]||[0,2,0,0];
+ const fort=FORTS.includes(state.kind);const plotted=state.plottedPositions?.[state.commander];const cam=plotted?[plotted.x,plotted.y,plotted.z,0]:(fort?cameraFort:cameraField)[state.commander]||[0,2,0,0];
  const hour=state.time%1440/60,night=hour<5||hour>=19;
  const obs=state.observation;
  const stage=obs.visible?obs.stage:'unknown';

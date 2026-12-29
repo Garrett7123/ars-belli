@@ -58,3 +58,5 @@
 .rewind-range-labels{display:flex;justify-content:space-between;color:var(--muted);font:11px system-ui}
 .rewind-content select{width:100%;max-width:100%;font-size:13px}
 .rewind-warning{background:#383326;border:1px solid #82724c;padding:10px;border-radius:4px;color:#e3d2ad;font:12px system-ui}
+#markerOrder{width:100%;resize:vertical;min-height:86px;max-height:230px;font:13px/1.45 system-ui;padding:9px}
+#markerTargetStatus{color:#d6c397}

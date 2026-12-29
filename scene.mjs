@@ -2,8 +2,8 @@
 // enters this module; distant formations are illustrative, not actual troop counts.
 const FORTS=['keep','siege'];
 const cameraFort={
- courtyard:[0,1.8,-3,0],gate:[0,1.8,24,0],wall:[-41.5,10.9,23,18],tower:[10,16.9,30,0],
- village:[25,1.8,76,180],storehouse:[24,1.8,7,270],workshop:[-24,1.8,7,90],
+ courtyard:[0,1.8,-3,0],gate:[0,1.8,24,0],wall:[-30,10.9,32.2,32],tower:[9.1,16.8,32,0],
+ village:[9,1.8,79,180],storehouse:[24,1.8,7,270],workshop:[-24,1.8,7,90],
  well:[-6,1.8,2,0],stables:[25,1.8,18,270],barracks:[-25,1.8,18,90],
  chapel:[25,1.8,-18,0],infirmary:[-25,1.8,-18,0],great_hall:[0,1.8,-12,0],
 };
@@ -24,7 +24,7 @@ export function sceneModel(state,heading=0){
 }
 export function drawScene(canvas,state,heading=0){
  const m=sceneModel(state,heading),ctx=canvas.getContext('2d'),W=canvas.width,H=canvas.height;
- const fog=state.weather.toLowerCase().includes('mist'),skyTop=m.night?'#273b52':m.dawn?'#9aabb3':'#739bb2',skyBottom=m.night?'#52627a':m.dawn?'#e1c7a0':'#d6d7ba',ground=m.night?'#384838':'#718154',horizon=H*.43+(m.cam[1]>5?-H*.12:0),f=W*.68;
+ const fog=state.weather.toLowerCase().includes('mist'),skyTop=m.night?'#273b52':m.dawn?'#9aabb3':'#739bb2',skyBottom=m.night?'#52627a':m.dawn?'#e1c7a0':'#d6d7ba',ground=m.night?'#384838':'#718154',horizon=H*.43+(m.cam[1]>5?-H*.22:0),f=W*.68;
  const [cx,cy,cz]=m.cam,angle=m.angle*Math.PI/180,co=Math.cos(angle),si=Math.sin(angle);
  const q=[];
  function transform(p){let [x,y,z]=p;let dx=x-cx,dz=z-cz;return [dx*co-dz*si,y-cy,dx*si+dz*co];}
@@ -46,7 +46,7 @@ export function drawScene(canvas,state,heading=0){
  ctx.fillStyle=grad(horizon,H,mix(ground,skyBottom,.23),mix(ground,'#414927',.22));ctx.fillRect(0,horizon+9,W,H);
  function flat(x1,z1,x2,z2,y,color){polygon([[x1,y,z1],[x2,y,z1],[x2,y,z2],[x1,y,z2]],color);}
  const seed=state.seed||1;
- for(let i=0;i<330;i++){let x=(random(seed,i)*2-1)*175,z=(random(seed,i+700)*2-1)*175+60;let a=.8+random(seed,i+230)*4;flat(x,z,x+a,z+2+a,.005,i%2?'#7e8c60':'#697a4d');}
+ for(let i=0;i<330;i++){let x=(random(seed,i)*2-1)*175,z=(random(seed,i+700)*2-1)*175+60;let a=.14+random(seed,i+230)*1.6;flat(x,z,x+a,z+.2+a,.005,i%2?'#7e8c60':'#697a4d');}
  for(let z=-180;z<290;z+=12){flat(-4,z,4,z+12,.018,'#aa9876');flat(-3.1,z,-2.6,z+12,.021,'#b9a785');flat(2.5,z,3,z+12,.021,'#b9a785');}
  // River runs behind the village; ford is visible from the wall.
  for(let x=-300;x<300;x+=20){flat(x,105,x+20,116,.03,'#678e95');flat(x,106,x+20,107,.031,'#a2b6b1');}
@@ -67,7 +67,7 @@ export function drawScene(canvas,state,heading=0){
   const side=mix(c,'#302d2a',.24),end=mix(c,'#302d2a',.11),top=mix(c,'#eadfbd',.23);
   function face(a,b,hue){let [ax,az]=a,[bx,bz]=b;let len=Math.hypot(bx-ax,bz-az);
    const rows=stone?Math.max(1,Math.ceil(dy/.85)):1,cols=stone?Math.max(1,Math.ceil(len/1.8)):1;
-   for(let row=0;row<rows;row++){let y1=y+dy*row/rows,y2=y+dy*(row+1)/rows;for(let col=0;col<cols;col++){let t=col/cols,t2=(col+1)/cols,shade=stone?mix(hue,(row+col)%3?'#d4c7a6':'#443e32',random(seed,Math.round(x*13+z*29+row*191+col*7))*.14):hue;polygon([[ax+(bx-ax)*t,y1,az+(bz-az)*t],[ax+(bx-ax)*t2,y1,az+(bz-az)*t2],[ax+(bx-ax)*t2,y2,az+(bz-az)*t2],[ax+(bx-ax)*t,y2,az+(bz-az)*t]],shade,stone?'#655f51':null,.65);}}
+   for(let row=0;row<rows;row++){let y1=y+dy*row/rows,y2=y+dy*(row+1)/rows;for(let col=0;col<cols;col++){let offset=stone&&row%2?.42:0;let t=col===0?0:(col+offset)/cols,t2=col===cols-1?1:(col+1+offset)/cols,shade=stone?mix(hue,(row+col)%3?'#e2d5b9':'#554d3f',random(seed,Math.round(x*13+z*29+row*191+col*7))*.22):hue;polygon([[ax+(bx-ax)*t,y1,az+(bz-az)*t],[ax+(bx-ax)*t2,y1,az+(bz-az)*t2],[ax+(bx-ax)*t2,y2,az+(bz-az)*t2],[ax+(bx-ax)*t,y2,az+(bz-az)*t]],shade,stone?'#655f51':null,.65);}}
   }
   if(cx<=x)face([x,z],[x,z+dz],side);
   if(cx>=x+dx)face([x+dx,z+dz],[x+dx,z],side);
@@ -108,13 +108,20 @@ export function drawScene(canvas,state,heading=0){
  }
  // Nearby own troops: only representative soldiers, no numerical count conveyed.
  const friendly=(state.units||[]).filter(v=>v.place===state.commander&&v.count>0);
- const loc=m.cam;for(let j=0;j<Math.min(3,friendly.length);j++)for(let i=0;i<5;i++){let x=loc[0]+(i-2)*1.5+(j-1)*5,z=loc[2]+5+j*3;if(m.fort&&['wall','tower'].includes(state.commander)){z=loc[2]+1.1;x=loc[0]+(i-2)*1.6+j*3;soldier(x,loc[1]-1.8,z,false,friendly[j].id,i);}else soldier(x,0,z,false,friendly[j].id,i);}
+ const loc=m.cam;
+ // Keep the immediate viewing lane clear. Nearby men stand to either side, not in the camera.
+ for(let j=0;j<Math.min(3,friendly.length);j++)for(let i=0;i<4;i++){
+  if(m.fort&&['wall','tower'].includes(state.commander))continue;
+  let x=loc[0]+(j%2?1:-1)*(6+(i%2)*2+j*3),z=loc[2]+8+Math.floor(i/2)*3+j*3;
+  if(state.commander==='gate'){x=loc[0]+(j%2?1:-1)*(4+i*.35);z=loc[2]+3.5;}
+  soldier(x,0,z,false,friendly[j].id,1);
+ }
  if(m.enemy?.visible){
   const e=m.enemy;for(let group=0;group<e.groups;group++)for(let row=0;row<3;row++)for(let i=0;i<9;i++){let x=(group-(e.groups-1)/2)*17+(i-4)*1.35+random(seed,i+row*19)*.5,z=e.z+row*2.1+Math.abs(x)*.065; soldier(x,0,z,true,'spears',i===4&&row===0?0:1);}
   if(e.stage==='blockade'){for(let i=0;i<5;i++){let x=-15+i*8,z=e.z+10;polygon([[x,0,z],[x+5,0,z],[x+2.5,3.5,z]],'#bbaa83','#80765e');polygon([[x+5,0,z],[x+2.5,3.5,z],[x+2.5,3.5,z+5],[x+5,0,z+5]],'#988667');}}
  }
  flush();
- if(fog&&!m.night){ctx.fillStyle=grad(horizon-60,horizon+110,'#e2e1d300','#d8ded22b');ctx.fillRect(0,horizon-60,W,170);}
+ if(fog&&!m.night){const mist=ctx.createLinearGradient(0,horizon-80,0,horizon+150);mist.addColorStop(0,'#e2e1d300');mist.addColorStop(.45,'#d8ded22b');mist.addColorStop(1,'#d8ded200');ctx.fillStyle=mist;ctx.fillRect(0,horizon-80,W,230);}
  if(m.night){ctx.fillStyle='#1521372a';ctx.fillRect(0,0,W,H);}
  return m;
 }

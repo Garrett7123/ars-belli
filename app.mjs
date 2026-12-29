@@ -1,6 +1,6 @@
-import {drawScene} from './scene.mjs?v=6';
-import {newBattle,restartBattle,elapsedClock,scenarioOptions,clock,day,liveClock,advanceRealtime,observation,publicState,interpretRules,applyActions,advance,debrief,commandSchema,VERSION} from './engine.mjs?v=6';
-import {browserModels,makeBrowserAI} from './local-ai.mjs?v=6';
+import {drawScene} from './scene.mjs?v=7';
+import {newBattle,restartBattle,elapsedClock,scenarioOptions,clock,day,liveClock,advanceRealtime,observation,publicState,interpretRules,applyActions,advance,debrief,commandSchema,VERSION} from './engine.mjs?v=7';
+import {browserModels,makeBrowserAI} from './local-ai.mjs?v=7';
 const $=id=>document.getElementById(id), key='ars-belli-v2', slotsKey='ars-belli-saves-v2';let s,heading=0,localModel='',browserAI=null,aiLoading=false,busy=false,speed=1,paused=false,lastTick=performance.now();try{const saved=JSON.parse(localStorage.getItem(key));if(saved?.version===VERSION){s=saved;paused=!!s.uiPaused;}}catch{}if(!s){s=newBattle();paused=true;}
 function el(tag,cls,text){const node=document.createElement(tag);if(cls)node.className=cls;if(text!=null)node.textContent=text;return node;}
 function reportClock(t){return (s.kind==='siege'||day(t)>1?'Day '+day(t)+' · ':'')+clock(t);}

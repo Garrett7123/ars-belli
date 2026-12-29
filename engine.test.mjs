@@ -143,3 +143,40 @@ test('reset starts same scenario at zero while rewind can recover a concluded ex
  const r=restoreCheckpoint(t,p.id);assert.equal(r.state.result,null);assert.equal(elapsedClock(r.state),'00:15:00');
  const reset=restartBattle(r.state);assert.equal(elapsedClock(reset),'00:00:00');assert.equal(reset.seed,s.seed);assert.equal(reset.deadline-reset.started,s.deadline-s.started);assert.equal(reset.timelineId,undefined);assert.equal(reset.jobs.length,0);assert.equal(reset.orders.length,0);
 });
+test('individual tool inventory migrates once and conserves old tool stock by location',async()=>{
+ const {TOOL_KEYS}=await import('./inventory.mjs');
+ const s=newBattle('siege',42);s.resources.tools=27;s.stockLocations={tools:{courtyard:9,workshop:18}};
+ publicState(s);
+ assert.equal(TOOL_KEYS.reduce((n,k)=>n+s.resources[k],0),27);
+ assert.equal(TOOL_KEYS.reduce((n,k)=>n+(s.stockLocations[k].courtyard||0),0),9);
+ assert.equal(TOOL_KEYS.reduce((n,k)=>n+(s.stockLocations[k].workshop||0),0),18);
+ assert.ok(s.resources.shovels>0);
+ const copy=JSON.parse(JSON.stringify(s));publicState(s);assert.deepEqual(s,copy);
+});
+test('exact shovel question answers from the ledger immediately without invoking AI, including aliases',async()=>{
+ const {routeOrder}=await import('./order-router.mjs');const s=newBattle('siege',42);let invoked=false;
+ const before=publicState(s).resources.shovels,now=s.time;
+ const out=await routeOrder(s,'how many shovels do we have?',async()=>{invoked=true;throw Error('unavailable');});
+ assert.equal(out.ok,true);assert.equal(out.source,'direct');assert.equal(invoked,false);assert.equal(s.time,now);assert.equal(s.jobs.length,0);
+ assert.match(s.reports.at(-1).text,new RegExp(before+' shovels available'));
+ assert.match(s.reports.at(-1).text,/storehouse/);
+ await routeOrder(s,'How many spades and axes do we have?');assert.match(s.reports.at(-1).text,new RegExp(before+' shovels'));assert.match(s.reports.at(-1).text,/axes available/);
+ await routeOrder(s,'How much oil remains?');assert.match(s.reports.at(-1).text,/34 ledger units of oil/);
+ await routeOrder(s,'How many shovels are in the storehouse?');assert.match(s.reports.at(-1).text,new RegExp(before+' shovels available at the storehouse'));
+});
+test('tool transfers, inspections and repeated questions respect reserved stock and actual locations',async()=>{
+ const {routeOrder}=await import('./order-router.mjs');const s=newBattle('siege',42);const initial=publicState(s).resources.shovels;
+ assert.ok((await routeOrder(s,'Gather all shovels in the courtyard.')).ok);assert.equal(s.resources.shovels,0);
+ await routeOrder(s,'How many shovels are in the courtyard?');assert.match(s.reports.at(-1).text,/0 shovels available at the inner courtyard/);assert.match(s.reports.at(-1).text,/assigned to transfers/);
+ const job=s.jobs.find(j=>j.type==='gather');advance(s,job.due-s.time);assert.equal(s.resources.shovels,initial);
+ await routeOrder(s,'Where are the shovels?');assert.match(s.reports.at(-1).text,new RegExp(initial+' at the inner courtyard'));
+ const out=await routeOrder(s,'Count all the shovels.');assert.ok(out.ok);assert.equal(s.jobs.at(-1).type,'inventory_query');assert.match(s.reports.at(-1).text,/Acknowledged/);
+ advance(s,6);assert.match(s.reports.at(-1).text,/stock check reports/);assert.match(s.reports.at(-1).text,new RegExp(initial+' shovels'));
+});
+test('unknown stock is not invented; unrelated questions or compound orders do not get swallowed',async()=>{
+ const {routeOrder}=await import('./order-router.mjs');const s=newBattle('keep',42);
+ const result=await routeOrder(s,'Do we have pulleys?');assert.ok(result.ok);assert.match(s.reports.at(-1).text,/no separate tally.*nor say that none exist/i);assert.equal(s.resources.pulleys,undefined);
+ assert.equal(interpretRules(s,'How many enemy troops are there?').some(a=>a.type==='inventory_query'),false);
+ assert.equal(interpretRules(s,'How many men-at-arms do we have?')[0].type,'inspect');
+ const parsed=interpretRules(s,'How many shovels do we have? Close all the gates.');assert.equal(parsed.length,2);assert.equal(parsed[0].type,'inventory_query');assert.equal(parsed[1].type,'site_control');
+});
